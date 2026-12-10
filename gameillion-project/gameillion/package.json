@@ -1,0 +1,21 @@
+{
+  "name": "gameillion",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Gameillion \u2013 static game + Vercel serverless functions for Stripe subscriptions",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node test/smoke.js && node test/e2e.js",
+    "test:unit": "node test/smoke.js",
+    "test:e2e": "node test/e2e.js"
+  },
+  "dependencies": {
+    "@upstash/redis": "1.41.1",
+    "stripe": "23.2.0"
+  },
+  "devDependencies": {
+    "jsdom": "24.1.3"
+  }
+}
