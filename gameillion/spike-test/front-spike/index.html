@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Rewrite + cookie spike (throwaway)</title>
+<style>body{font:15px/1.5 system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 14px}button{font:inherit;padding:8px 14px;margin:4px 6px 4px 0}
+.r{padding:6px 10px;margin:4px 0;border-radius:6px;background:#eee}.p{background:#d9f2d9}.f{background:#f6d6d6}pre{white-space:pre-wrap;background:#f4f4f4;padding:10px;border-radius:6px}</style></head><body>
+<h1>Rewrite + cookie spike</h1><p>Throwaway test page. Not the game.</p>
+<button id="run">Run all tests</button><button id="reread">Re-check cookie only</button><a href="/api/spike/redirect"><button>Test redirect</button></a>
+<div id="out"></div><h3>Copy this report back to Claude</h3><pre id="rep"></pre>
+<script>
+const out=document.getElementById('out'),rep=document.getElementById('rep');let lines=[];
+function log(ok,name,detail){const d=document.createElement('div');d.className='r '+(ok?'p':'f');d.textContent=(ok?'PASS ':'FAIL ')+name+(detail?' — '+detail:'');out.appendChild(d);lines.push((ok?'PASS ':'FAIL ')+name+(detail?' — '+detail:''));rep.textContent=header()+lines.join('\n')}
+function header(){return 'UA: '+navigator.userAgent+'\nPage: '+location.origin+'\nTime: '+new Date().toISOString()+'\n\n'}
+const j=async(u,o)=>{const r=await fetch(u,Object.assign({credentials:'same-origin'},o));let b=null;try{b=await r.json()}catch(e){}return{r,b}};
+async function run(){out.innerHTML='';lines=[];
+ try{
+  const a=await j('/api/spike/read');
+  log(a.r.ok&&a.b&&a.b.ok,'1 GET reaches backend through rewrite','status '+a.r.status+', x-vercel-cache='+a.r.headers.get('x-vercel-cache'));
+  log(a.b&&a.b.seen.xForwardedHost===location.host,'2 backend sees visitor host in x-forwarded-host',JSON.stringify(a.b&&a.b.seen.xForwardedHost)+' (page host '+location.host+')');
+  log((a.r.headers.get('cache-control')||'').includes('no-store'),'3 Cache-Control: no-store reaches browser',a.r.headers.get('cache-control'));
+  const s=await j('/api/spike/set',{method:'POST'});
+  log(s.r.ok&&s.b&&s.b.ok,'4 POST /set returns 200','status '+s.r.status);
+  const c=await j('/api/spike/read');
+  log(c.b&&s.b&&c.b.cookieValueSeen===s.b.cookieValueSet,'5 __Host- cookie stored and sent back by browser','set='+(s.b&&s.b.cookieValueSet)+' seen='+(c.b&&c.b.cookieValueSeen));
+  const d=await j('/api/spike/read');
+  log(c.b&&d.b&&c.b.nonce!==d.b.nonce,'6 consecutive responses not cached','nonces '+(c.b&&c.b.nonce)+' / '+(d.b&&d.b.nonce));
+  const e=await j('/api/spike/echo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hello:'world',n:42})});
+  log(e.b&&e.b.body&&e.b.body.hello==='world'&&e.b.body.n===42,'7 POST body arrives intact',JSON.stringify(e.b&&e.b.body));
+  log(e.b&&e.b.seen.origin===location.origin,'8 Origin header on POST equals the front domain',JSON.stringify(e.b&&e.b.seen.origin)+' (expected '+location.origin+')');
+  log(document.cookie.indexOf('__Host-spike')===-1,'9 cookie is HttpOnly (not readable by page JS)','document.cookie="'+document.cookie+'"');
+ }catch(err){log(false,'unexpected error',String(err))}
+ log(null,'10 redirect: press "Test redirect"; you should land back here with ?redirected=1 on the same domain','');
+}
+document.getElementById('run').onclick=run;
+document.getElementById('reread').onclick=async()=>{out.innerHTML='';lines=[];const c=await j('/api/spike/read');log(!!(c.b&&c.b.cookieValueSeen),'cookie still present','seen='+(c.b&&c.b.cookieValueSeen))};
+if(location.search.includes('redirected=1'))log(true,'10 redirect landed on front domain',location.href);
+</script></body></html>
